@@ -120,7 +120,8 @@ jobs:
           npm ci
           # The npm registry can take minutes to show a new version, so the
           # check above can miss it. Publishing an existing version is not an error.
-          npm publish 2>&1 | tee publish.log || grep -q E409 publish.log
+          npm publish > publish.log 2>&1 || { cat publish.log; grep -q E409 publish.log; }
+          cat publish.log
         name: Publish
         env:
           # Fallback only: npm tries trusted publishing (OIDC) first
