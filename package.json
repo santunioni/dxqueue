@@ -4,7 +4,10 @@
   "description": "Improve developer experience using the remote command pattern",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
-  "repository": "https://github.com/santunioni/dxqueue",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/santunioni/dxqueue.git"
+  },
   "readme": "README.md",
   "publishConfig": {
     "registry": "https://registry.npmjs.org",

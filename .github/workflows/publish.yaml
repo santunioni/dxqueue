@@ -51,6 +51,12 @@ jobs:
     if: needs.checks.outputs.VERSION_EXISTS == 'false'
 
     runs-on: ubuntu-latest
+
+    # Needed for npm trusted publishing (OIDC)
+    permissions:
+      contents: read
+      id-token: write
+
     steps:
       - uses: actions/checkout@v4
 
@@ -70,4 +76,5 @@ jobs:
           npm publish
         name: Publish
         env:
+          # Fallback only: npm tries trusted publishing (OIDC) first
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
