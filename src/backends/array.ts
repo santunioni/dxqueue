@@ -37,7 +37,8 @@ export class ArrayPusherProducer<P extends unknown[]> implements Publisher<P> {
     private readonly backendConfig: ArrayBackendConfig,
   ) {}
 
-  async publish(...params: P) {
+  publish(...params: P): Promise<void> {
     this.backendConfig.queue.push(this.messageConfig.encode(params))
+    return Promise.resolve()
   }
 }

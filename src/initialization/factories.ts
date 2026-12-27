@@ -1,38 +1,44 @@
 import { Config, Fn, parseMessageConfig } from './config'
 import { Consumer, Publisher } from '../interfaces'
-import * as process from 'process'
 import { MockedConsumer, MockedPublisher } from '../backends/mock'
 import { ArrayPollerConsumer, ArrayPusherProducer } from '../backends/array'
 import { ConfigurationError } from './exception'
 
 function shouldBypassQueueBackendBecauseConfiguredEnvironmentVariable() {
-  return (
-    process.env.DXQUEUE_BYPASS_QUEUE_BACKEND &&
-    process.env.DXQUEUE_BYPASS_QUEUE_BACKEND !== 'false' &&
-    process.env.DXQUEUE_BYPASS_QUEUE_BACKEND !== '0'
-  )
+  const value = process.env['DXQUEUE_BYPASS_QUEUE_BACKEND']
+  return !!value && value !== 'false' && value !== '0'
+}
+
+/**
+ * Loaded lazily: @aws-sdk/client-sqs is only needed for this backend.
+ */
+function loadSqsBackend(): typeof import('../backends/sqs') {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  return require('../backends/sqs') as typeof import('../backends/sqs')
 }
 
 export function createConsumer<P extends unknown[]>(
   func: Fn<P>,
   config: Config<P>,
 ): Consumer {
-  const messageConfig = parseMessageConfig(config.message ?? {})
-
   if (shouldBypassQueueBackendBecauseConfiguredEnvironmentVariable()) {
     return new MockedConsumer()
   }
 
-  if (config.backend.type === 'sqs') {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const { SqsConsumer } = require('../backends/sqs')
-    return new SqsConsumer(func, messageConfig, config.backend)
+  const messageConfig = parseMessageConfig(config.message ?? {})
+
+  switch (config.backend.type) {
+    case 'sqs':
+      return new (loadSqsBackend().SqsConsumer)(
+        func,
+        messageConfig,
+        config.backend,
+      )
+    case 'array':
+      return new ArrayPollerConsumer(func, messageConfig, config.backend)
   }
 
-  if (config.backend.type === 'array') {
-    return new ArrayPollerConsumer(func, messageConfig, config.backend)
-  }
-
+  // Reachable from plain JavaScript with a wrong config
   throw new ConfigurationError('Invalid backend type')
 }
 
@@ -46,15 +52,13 @@ export function createProducer<P extends unknown[]>(
     return new MockedPublisher(func, messageConfig)
   }
 
-  if (config.backend.type === 'sqs') {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const { SqsProducer } = require('../backends/sqs')
-    return new SqsProducer(messageConfig, config.backend)
+  switch (config.backend.type) {
+    case 'sqs':
+      return new (loadSqsBackend().SqsProducer)(messageConfig, config.backend)
+    case 'array':
+      return new ArrayPusherProducer(messageConfig, config.backend)
   }
 
-  if (config.backend.type === 'array') {
-    return new ArrayPusherProducer(messageConfig, config.backend)
-  }
-
+  // Reachable from plain JavaScript with a wrong config
   throw new ConfigurationError('Invalid backend type')
 }

@@ -4,6 +4,16 @@
 
 Every Monday the publish workflow bumps minor/patch dependencies, applies `npm audit fix`, runs the checks and, if anything changed, commits a patch version to main and publishes it. Major bumps are left for a human. It can also be started by hand from the Actions tab (`workflow_dispatch`).
 
+## 0.8.0
+
+Stricter and simpler types. Your code does not need changes.
+
+- The SQS options (`sqsClient`, `onProcessingError`, `consumerWrapper` and the others) now use the real `@aws-sdk/client-sqs` types. They used to be `any`. The import is type-only, so the SDK is still only needed if you use the SQS backend. If you don't install the SDK, keep `skipLibCheck` on.
+- `message` accepts only `decode` or only `encode`; the other one defaults to JSON.
+- Optional options accept `undefined`, so projects with `exactOptionalPropertyTypes` work.
+- The library compiles with `strict` and no exceptions, plus `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `noPropertyAccessFromIndexSignature`, `noImplicitOverride`, `noUnusedLocals` and `noUnusedParameters`. ESLint uses the type-aware `strict` rules and bans `any`.
+- The decorator internals no longer use `any` or helper classes, and tests check at compile time that inferred types are not `any`.
+
 ## 0.7.0
 
 The `@Queue` decorator no longer needs the class and the method name.

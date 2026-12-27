@@ -29,20 +29,39 @@ class Domain {
   public async doNothing() {}
 }
 
-// Compile-time checks: `self` and the method parameters are inferred.
+// Compile-time checks: `self` and the method parameters are inferred, and none of them is `any`.
+type IsAny<T> = 0 extends 1 & T ? true : false
+type Equal<A, B> =
+  (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2
+    ? true
+    : false
+const assertType = <T extends true>(): T | undefined => undefined
+
 export class InferenceCheck {
   constructor(private readonly queueUrl: string) {}
 
-  @Queue((self) => ({
-    backend: {
-      type: 'sqs',
-      queueUrl: self.queueUrl,
-      createGroupId: (my, arg) => `${my.toUpperCase()}-${arg.toFixed()}`,
-    },
-  }))
+  @Queue((self) => {
+    assertType<Equal<typeof self, InferenceCheck>>()
+    return {
+      backend: {
+        type: 'sqs',
+        queueUrl: self.queueUrl,
+        createGroupId: (my, arg) => {
+          assertType<Equal<typeof my, string>>()
+          assertType<Equal<typeof arg, number>>()
+          return `${my}-${arg.toFixed()}`
+        },
+        onProcessingError: ({ params, message, error }) => {
+          assertType<Equal<typeof params, [my: string, arg: number]>>()
+          assertType<Equal<IsAny<typeof message>, false>>()
+          assertType<Equal<IsAny<typeof error>, false>>()
+          void [params, message, error]
+        },
+      },
+    }
+  })
   async doSomething(my: string, arg: number) {
-    void my
-    void arg
+    await Promise.resolve([my, arg])
   }
 
   @Queue((self) => ({
@@ -51,12 +70,11 @@ export class InferenceCheck {
       // @ts-expect-error `self` is InferenceCheck, which has no `nope`
       queueUrl: self.nope,
       // @ts-expect-error `arg` is a number
-      createGroupId: (my, arg) => arg.toUpperCase(),
+      createGroupId: (_my, arg) => arg.toUpperCase(),
     },
   }))
   async wrong(my: string, arg: number) {
-    void my
-    void arg
+    await Promise.resolve([my, arg])
   }
 }
 

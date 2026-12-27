@@ -48,6 +48,9 @@ export class SqsConsumer<P extends unknown[]> implements Consumer {
           MaxNumberOfMessages: this.backendConfig.maxNumberOfMessages,
           WaitTimeSeconds: this.backendConfig.waitTimeSeconds,
           VisibilityTimeout: this.backendConfig.visibilityTimeoutSeconds,
+          // Deprecated in newer SDKs, but older SDK versions (allowed by the
+          // peer dependency range) only know this name.
+          // eslint-disable-next-line @typescript-eslint/no-deprecated
           AttributeNames: ['All'],
           MessageAttributeNames: ['All'],
         }),
@@ -70,7 +73,11 @@ export class SqsConsumer<P extends unknown[]> implements Consumer {
 
       await this.batchProcessor.processMessages(messages)
     } catch (error) {
-      await (this.backendConfig.onReceiveMessageError ?? console.error)(error)
+      if (this.backendConfig.onReceiveMessageError) {
+        await this.backendConfig.onReceiveMessageError(error)
+      } else {
+        console.error(error)
+      }
       await new Promise((resolve) =>
         setTimeout(resolve, 1000 * (this.backendConfig.waitTimeSeconds ?? 5)),
       )
@@ -102,7 +109,9 @@ class DXQueueMessageSQSWrapper<P extends unknown[]> implements DXQueueMessage {
   }
 
   private async _process(): Promise<void> {
-    await this.processPayload(...this.messageConfig.decode(this.message.Body!))
+    await this.processPayload(
+      ...this.messageConfig.decode(this.message.Body ?? ''),
+    )
     await this.sqs.send(
       new DeleteMessageCommand({
         QueueUrl: this.backendConfig.queueUrl,
@@ -125,7 +134,7 @@ class DXQueueMessageSQSWrapper<P extends unknown[]> implements DXQueueMessage {
     await this.backendConfig.onProcessingError?.({
       message: this.message,
       error,
-      params: this.messageConfig.decode(this.message.Body!),
+      params: this.messageConfig.decode(this.message.Body ?? ''),
     })
   }
 }

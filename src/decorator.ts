@@ -3,54 +3,18 @@ import { createConsumer, createProducer } from './initialization/factories'
 import { Consumer } from './interfaces'
 import { ConfigurationError } from './initialization/exception'
 
-/**
- * A WeakMap that returns a default value when the key is not found.
- */
-class DefaultWeakMap<K extends object, V> extends WeakMap<K, V> {
-  constructor(private readonly defaultFactory: () => V) {
-    super()
-  }
-
-  override get(key: K): V {
-    if (!this.has(key)) {
-      this.set(key, this.defaultFactory())
-    }
-    return super.get(key)!
-  }
-}
-
-/**
- * Wrap a single-argument function in a memoization layer.
- * @param func
- */
-function memoizeeSingleArgument<I, R>(
-  func: (instance: I) => R,
-): (intance: I) => R {
-  const cache = new Map<I, R>()
-  return function (i: I) {
-    let result = cache.get(i)
-    if (!result) {
-      result = func(i)
-      cache.set(i, result)
-    }
-    return result
-  }
-}
-
-type ConfigFactory<T, P extends unknown[]> = (instance: T) => Config<P>
-
-type DecoratedClassMethod<T extends object, K extends keyof T & string> =
-  T[K] extends Fn<any[]> ? T[K] : never
-
-type QueueDecoratorParams<
-  T extends object,
-  K extends keyof T & string,
-> = Parameters<DecoratedClassMethod<T, K>>
+type ConfigFactory<This, P extends unknown[]> = (instance: This) => Config<P>
 
 type Method<This, P extends unknown[]> = (
   this: This,
   ...params: P
 ) => void | Promise<void>
+
+type MethodParameters<T, K extends keyof T> = T[K] extends (
+  ...params: infer P
+) => unknown
+  ? P
+  : never
 
 /**
  * A method decorator that works both with TypeScript's standard (TC39)
@@ -63,28 +27,40 @@ export type QueueDecorator<This, P extends unknown[]> = (
   contextOrName:
     ClassMethodDecoratorContext<This, Method<This, P>> | string | symbol,
   descriptor?: { value?: (...params: P) => unknown },
+  // The two decorator modes expect different return types, so only `any` fits both.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
 ) => any
 
-const ORIGINAL_CLASS_DESCRIPTORS = new DefaultWeakMap<
-  object,
-  Map<
-    string,
-    {
-      value: any
-      configFactory: ConfigFactory<any, any>
-    }
-  >
->(() => new Map())
+type ErasedMethod = Fn<unknown[]>
+type ErasedConfigFactory = (instance: object) => Config<unknown[]>
 
-const PUBLISHERS_BY_INSTANCE = new DefaultWeakMap<
-  object,
-  Map<string, (...args: any[]) => Promise<void>>
->(() => new Map())
+type Registration = {
+  method: ErasedMethod
+  configFactory: ErasedConfigFactory
+}
 
-function isStandardDecoratorContext(
-  value: unknown,
-): value is ClassMethodDecoratorContext {
-  return typeof value === 'object' && value !== null && 'kind' in value
+function getOrCreate<K extends object, V>(
+  map: WeakMap<K, V>,
+  key: K,
+  create: () => V,
+): V {
+  let value = map.get(key)
+  if (value === undefined) {
+    value = create()
+    map.set(key, value)
+  }
+  return value
+}
+
+/** Original methods and their configs, by class prototype and method name. */
+const REGISTRATIONS = new WeakMap<object, Map<string, Registration>>()
+
+function registrationsOf(prototype: object) {
+  return getOrCreate(
+    REGISTRATIONS,
+    prototype,
+    () => new Map<string, Registration>(),
+  )
 }
 
 /**
@@ -110,71 +86,73 @@ export function Queue<
   T extends object,
   K extends keyof T & string = keyof T & string,
 >(
-  configFactory: ConfigFactory<T, QueueDecoratorParams<T, K>>,
-): QueueDecorator<T, QueueDecoratorParams<T, K>>
+  configFactory: ConfigFactory<T, MethodParameters<T, K>>,
+): QueueDecorator<T, MethodParameters<T, K>>
 export function Queue(
-  configFactory: ConfigFactory<any, any>,
-): QueueDecorator<any, any> {
-  const cachedConfigFactory = memoizeeSingleArgument(configFactory)
+  configFactory: ErasedConfigFactory,
+): QueueDecorator<object, unknown[]> {
+  const configs = new WeakMap<object, Config<unknown[]>>()
+  const configOf = (instance: object) =>
+    getOrCreate(configs, instance, () => configFactory(instance))
 
-  return function (valueOrPrototype: any, contextOrName: any): any {
-    if (isStandardDecoratorContext(contextOrName)) {
-      return decorateStandard(valueOrPrototype, contextOrName)
-    }
-    return decorateLegacy(valueOrPrototype, contextOrName)
-  }
-
-  function register(prototype: object, methodName: string, original: any) {
-    ORIGINAL_CLASS_DESCRIPTORS.get(prototype).set(methodName, {
-      value: original,
-      configFactory: cachedConfigFactory,
+  const register = (
+    prototype: object,
+    methodName: string,
+    method: ErasedMethod,
+  ) => {
+    registrationsOf(prototype).set(methodName, {
+      method,
+      configFactory: configOf,
     })
   }
 
-  function createPublisher(instance: any, original: any) {
-    const config = cachedConfigFactory(instance)
-    const producer = createProducer(original?.bind(instance), config)
-    return (...args: any) => producer.publish(...args)
+  const createPublisher = (instance: object, method: ErasedMethod) => {
+    const producer = createProducer(method.bind(instance), configOf(instance))
+    return (...params: unknown[]) => producer.publish(...params)
   }
 
-  function decorateStandard(
-    original: (...args: any[]) => any,
-    context: ClassMethodDecoratorContext,
-  ) {
-    if (context.kind !== 'method' || context.static) {
+  const decorateStandard = (
+    method: ErasedMethod,
+    context: ClassMethodDecoratorContext<object, Method<object, unknown[]>>,
+  ) => {
+    // Checked at runtime too: plain JavaScript callers have no types
+    const kind: string = context.kind
+    if (kind !== 'method' || context.static) {
       throw new ConfigurationError('@Queue can only decorate instance methods')
     }
     const methodName = String(context.name)
+    const publishers = new WeakMap<
+      object,
+      (...params: unknown[]) => Promise<void>
+    >()
 
-    context.addInitializer(function (this: any) {
-      register(this.constructor.prototype, methodName, original)
+    context.addInitializer(function (this: unknown) {
+      register(Object.getPrototypeOf(this) as object, methodName, method)
     })
 
-    return function (this: any, ...args: any[]) {
-      const publishers = PUBLISHERS_BY_INSTANCE.get(this)
-      let publisher = publishers.get(methodName)
-      if (!publisher) {
-        publisher = createPublisher(this, original)
-        publishers.set(methodName, publisher)
-      }
-      return publisher(...args)
+    return function (this: object, ...params: unknown[]) {
+      const publisher = getOrCreate(publishers, this, () =>
+        createPublisher(this, method),
+      )
+      return publisher(...params)
     }
   }
 
-  function decorateLegacy(clsPrototype: object, methodName: string) {
-    const descriptor = Object.getOwnPropertyDescriptor(clsPrototype, methodName)
+  const decorateLegacy = (prototype: object, methodName: string) => {
+    const descriptor = Object.getOwnPropertyDescriptor(prototype, methodName)
+    const method: unknown = descriptor?.value
 
-    if (!descriptor) {
+    if (typeof method !== 'function') {
       throw new ConfigurationError(
         `No descriptor found for method ${methodName}`,
       )
     }
 
-    register(clsPrototype, methodName, descriptor.value)
+    register(prototype, methodName, method as ErasedMethod)
 
     return {
-      get() {
-        const publisher = createPublisher(this, descriptor.value)
+      get(this: object) {
+        const publisher = createPublisher(this, method as ErasedMethod)
 
         Object.defineProperty(this, methodName, {
           value: publisher,
@@ -187,12 +165,41 @@ export function Queue(
       },
     }
   }
+
+  return (valueOrPrototype, contextOrName) =>
+    typeof contextOrName === 'object'
+      ? decorateStandard(valueOrPrototype as ErasedMethod, contextOrName)
+      : decorateLegacy(valueOrPrototype, String(contextOrName))
 }
 
-const METHOD_CONSUMERS_BY_INSTANCE = new DefaultWeakMap<
-  any,
-  Map<string, Consumer>
->(() => new Map())
+const CONSUMERS = new WeakMap<object, Map<string, Consumer>>()
+
+function consumerFor(instance: object, method: string): Consumer {
+  const consumers = getOrCreate(
+    CONSUMERS,
+    instance,
+    () => new Map<string, Consumer>(),
+  )
+  let consumer = consumers.get(method)
+
+  if (!consumer) {
+    const registration = registrationsOf(
+      Object.getPrototypeOf(instance) as object,
+    ).get(method)
+
+    if (!registration) {
+      throw new ConfigurationError(`No subscriber found for method ${method}`)
+    }
+
+    consumer = createConsumer(
+      registration.method.bind(instance),
+      registration.configFactory(instance),
+    )
+    consumers.set(method, consumer)
+  }
+
+  return consumer
+}
 
 /**
  * Returns a consumer for a method decorated with @Queue() on the given instance.
@@ -201,36 +208,20 @@ const METHOD_CONSUMERS_BY_INSTANCE = new DefaultWeakMap<
  */
 export function getConsumerFromInstanceMethod<
   T extends object,
+  // Kept so that explicit type arguments from older versions still compile
+  // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters
   K extends keyof T & string = keyof T & string,
 >(instance: T, method: K): Consumer {
-  let consumer = METHOD_CONSUMERS_BY_INSTANCE.get(instance).get(method)
-
-  if (!consumer) {
-    const descriptor = ORIGINAL_CLASS_DESCRIPTORS.get(
-      instance.constructor.prototype,
-    ).get(method)
-
-    if (!descriptor) {
-      throw new ConfigurationError(`No subscriber found for method ${method}`)
-    }
-
-    consumer = createConsumer(
-      descriptor.value.bind(instance),
-      descriptor.configFactory(instance),
-    )
-
-    METHOD_CONSUMERS_BY_INSTANCE.get(instance).set(method, consumer)
-  }
-
-  return consumer
+  return consumerFor(instance, method)
 }
 
 /**
  * Returns an array of consumers for all methods decorated with @Queue() on the given instance.
  * @param instance
  */
-export function getConsumersFromInstance(instance: any): Consumer[] {
-  return Array.from(
-    ORIGINAL_CLASS_DESCRIPTORS.get(instance.constructor.prototype).keys(),
-  ).map((method) => getConsumerFromInstanceMethod(instance, method))
+export function getConsumersFromInstance(instance: object): Consumer[] {
+  const prototype = Object.getPrototypeOf(instance) as object
+  return Array.from(registrationsOf(prototype).keys(), (method) =>
+    consumerFor(instance, method),
+  )
 }

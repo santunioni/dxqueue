@@ -16,13 +16,9 @@ export function consumeSqsMessageWithDatadogTracingActivated<T>(
   message: Message,
   fn: () => T,
 ): T {
-  return tracer.trace(
-    name,
-    {
-      childOf: extractParentContextFromSqsMessage(message),
-    },
-    fn,
-  )
+  const parent = extractParentContextFromSqsMessage(message)
+  // Without a parent, leave childOf out so dd-trace uses the active span
+  return tracer.trace(name, parent ? { childOf: parent } : {}, fn)
 }
 
 export function extractParentContextFromSqsMessage(
@@ -39,28 +35,18 @@ export function extractParentContextFromSqsMessage(
 function extractParentContextFromMessageAttributes(
   message: Pick<Message, 'MessageAttributes'>,
 ): SpanContext | undefined {
-  if (
-    message.MessageAttributes?._datadog &&
-    message.MessageAttributes._datadog.DataType === 'String' &&
-    message.MessageAttributes._datadog.StringValue
-  ) {
-    const parentSpanContext = tracer.extract(
-      'http_headers',
-      JSON.parse(message.MessageAttributes._datadog.StringValue),
-    )
+  const attribute = message.MessageAttributes?.['_datadog']
+
+  if (attribute?.DataType === 'String' && attribute.StringValue) {
+    const headers: unknown = JSON.parse(attribute.StringValue)
+    const parentSpanContext = tracer.extract('http_headers', headers)
     if (parentSpanContext) {
       return parentSpanContext
     }
   }
 
-  if (
-    message.MessageAttributes?._datadog &&
-    message.MessageAttributes._datadog.DataType === 'Binary' &&
-    message.MessageAttributes._datadog.BinaryValue
-  ) {
-    const baggage = JSON.parse(
-      message.MessageAttributes._datadog.BinaryValue.toString(),
-    )
+  if (attribute?.DataType === 'Binary' && attribute.BinaryValue) {
+    const baggage: unknown = JSON.parse(attribute.BinaryValue.toString())
     console.log({ baggage })
     const parentSpanContext = tracer.extract('text_map', baggage)
     if (parentSpanContext) {
@@ -78,9 +64,10 @@ function extractParentContextFromMessageSentBySNSWithRawMessageDeliveryDisabled(
     return undefined
   }
 
-  const messageBody: SNSMessageWithRawContentDeliveryDisabled = JSON.parse(
+  // Parsed from the wire, so nothing is guaranteed
+  const messageBody = JSON.parse(
     message.Body,
-  )
+  ) as Partial<SNSMessageWithRawContentDeliveryDisabled>
 
   if (
     messageBody.Type !== 'Notification' ||
@@ -90,30 +77,19 @@ function extractParentContextFromMessageSentBySNSWithRawMessageDeliveryDisabled(
     return undefined
   }
 
-  if (
-    messageBody.MessageAttributes._datadog &&
-    messageBody.MessageAttributes._datadog.Type === 'String' &&
-    messageBody.MessageAttributes._datadog.Value
-  ) {
-    const parentSpanContext = tracer.extract(
-      'http_headers',
-      JSON.parse(messageBody.MessageAttributes._datadog.Value),
-    )
+  const attribute = messageBody.MessageAttributes['_datadog']
+
+  if (attribute?.Type === 'String' && attribute.Value) {
+    const headers: unknown = JSON.parse(attribute.Value)
+    const parentSpanContext = tracer.extract('http_headers', headers)
     if (parentSpanContext) {
       return parentSpanContext
     }
   }
 
-  if (
-    messageBody.MessageAttributes._datadog &&
-    messageBody.MessageAttributes._datadog.Type === 'Binary' &&
-    messageBody.MessageAttributes._datadog.Value
-  ) {
-    const baggage = JSON.parse(
-      Buffer.from(
-        messageBody.MessageAttributes._datadog.Value,
-        'base64',
-      ).toString(),
+  if (attribute?.Type === 'Binary' && attribute.Value) {
+    const baggage: unknown = JSON.parse(
+      Buffer.from(attribute.Value, 'base64').toString(),
     )
     console.log({ baggage })
     const parentSpanContext = tracer.extract('text_map', baggage)

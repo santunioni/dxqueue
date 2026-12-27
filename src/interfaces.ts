@@ -1,5 +1,5 @@
 export interface DXQueueMessage {
-  readonly groupId?: string
+  readonly groupId?: string | undefined
   error(error: unknown): Promise<void>
   process(): Promise<void>
 }

@@ -58,7 +58,7 @@ describe.skip('extractParentContext', () => {
     expect(parentContext).toBeDefined()
     expect(
       tracer
-        .startSpan('test', { childOf: parentContext })
+        .startSpan('test', { childOf: parentContext! })
         .context()
         .toTraceId(),
     ).toEqual('7770471152178172537')

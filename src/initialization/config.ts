@@ -15,7 +15,7 @@ export type MessageConfig<P extends unknown[]> = {
 }
 
 export type Config<P extends unknown[]> = {
-  message?: MessageConfig<P>
+  message?: Partial<MessageConfig<P>> | undefined
   backend: SQSBackendConfig<P> | ArrayBackendConfig
 }
 
@@ -24,8 +24,8 @@ export type Fn<P extends unknown[]> = (...params: P) => void | Promise<void>
 export function parseMessageConfig<P extends unknown[]>(
   messageConfig: Partial<MessageConfig<P>>,
 ): MessageConfig<P> {
-  const decode: (b: string) => P = messageConfig?.decode ?? JSON.parse
-  const encode: (params: P) => string = messageConfig?.encode ?? JSON.stringify
+  const decode: (b: string) => P = messageConfig.decode ?? JSON.parse
+  const encode: (params: P) => string = messageConfig.encode ?? JSON.stringify
 
   return {
     decode,
