@@ -44,13 +44,11 @@ import { Queue } from 'dxqueue'
 export class Domain {
   constructor(private readonly queueUrl: string) {}
 
-  @Queue<Domain, 'doSomething'>((self) => ({
+  @Queue((self) => ({
     backend: {
       type: 'sqs',
-      queueUrl: self.queueUrl,
-    },
-    message: {
-      getGroupId: (my, arg) => my, // <-- Leverage type inference
+      queueUrl: self.queueUrl, // <-- `self` is typed as Domain
+      createGroupId: (my, arg) => my, // <-- `my` and `arg` are typed from the method
     },
   }))
   async doSomething(my: string, arg: number) {
@@ -58,6 +56,12 @@ export class Domain {
   }
 }
 ```
+
+Types are inferred from the decorated method, so there is nothing to repeat.
+It works with TypeScript's standard decorators (TypeScript 5+, the default) and with
+`experimentalDecorators`.
+
+The old form `@Queue<Domain, 'doSomething'>(...)` still works, but it is deprecated.
 
 ### Call the method from the client
 

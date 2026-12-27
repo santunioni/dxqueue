@@ -1,6 +1,6 @@
 {
   "name": "dxqueue",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "Improve developer experience using the remote command pattern",
   "type": "commonjs",
   "main": "dist/index.js",
@@ -33,11 +33,12 @@
   ],
   "scripts": {
     "build": "tsc",
-    "test:unit": "jest . --testRegex \".unit.ts$\"",
-    "test:acceptance": "npm run build && jest . --testRegex \".acceptance.ts$\"",
+    "test:unit": "jest --testPathPatterns \"unit\\\\.ts$\"",
+    "test:acceptance": "npm run build && jest --testPathPatterns \"acceptance\\\\.ts$\"",
     "prepare": "husky",
     "prepublish": "tsc",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "typecheck": "tsc && tsc -p tsconfig.test.json && tsc -p tsconfig.legacy.json"
   },
   "author": "Vinícius Vargas <santunionivinicius@gmail.com>",
   "license": "ISC",
@@ -64,20 +65,6 @@
     "ts-node": "^10.9.2",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.77.0"
-  },
-  "jest": {
-    "testEnvironment": "node",
-    "moduleFileExtensions": [
-      "js",
-      "json",
-      "ts"
-    ],
-    "rootDir": ".",
-    "preset": "ts-jest",
-    "transform": {
-      "^.+\\.(t|j)s$": "ts-jest"
-    },
-    "testRegex": ".*\\.(unit|acceptance)\\.ts$"
   },
   "prettier": {
     "printWidth": 80,

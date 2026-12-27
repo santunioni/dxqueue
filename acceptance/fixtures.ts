@@ -8,7 +8,7 @@ export class DomainExampleClass {
     private readonly sqsClient: SQS = new SQS({}),
   ) {}
 
-  @Queue<DomainExampleClass, 'doSomething'>((self) => ({
+  @Queue((self) => ({
     backend: {
       type: 'sqs',
       sqsClient: self.sqsClient,

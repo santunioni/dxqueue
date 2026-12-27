@@ -4,12 +4,13 @@ import {
   Queue,
 } from './decorator'
 
+// Standard (TC39) decorators: no type arguments, types are inferred.
 class Domain {
   constructor(
     private readonly something: (message: string, userId: number) => void,
   ) {}
 
-  @Queue<Domain, 'doSomething'>(() => ({
+  @Queue(() => ({
     backend: {
       type: 'array',
       queue: [],
@@ -19,13 +20,44 @@ class Domain {
     this.something(message, userId)
   }
 
-  @Queue<Domain, 'doNothing'>(() => ({
+  @Queue(() => ({
     backend: {
       type: 'array',
       queue: [],
     },
   }))
   public async doNothing() {}
+}
+
+// Compile-time checks: `self` and the method parameters are inferred.
+export class InferenceCheck {
+  constructor(private readonly queueUrl: string) {}
+
+  @Queue((self) => ({
+    backend: {
+      type: 'sqs',
+      queueUrl: self.queueUrl,
+      createGroupId: (my, arg) => `${my.toUpperCase()}-${arg.toFixed()}`,
+    },
+  }))
+  async doSomething(my: string, arg: number) {
+    void my
+    void arg
+  }
+
+  @Queue((self) => ({
+    backend: {
+      type: 'sqs',
+      // @ts-expect-error `self` is InferenceCheck, which has no `nope`
+      queueUrl: self.nope,
+      // @ts-expect-error `arg` is a number
+      createGroupId: (my, arg) => arg.toUpperCase(),
+    },
+  }))
+  async wrong(my: string, arg: number) {
+    void my
+    void arg
+  }
 }
 
 describe('decorator', () => {
@@ -54,6 +86,23 @@ describe('decorator', () => {
     // Then method code should be executed
     expect(performExpensiveWork).toHaveBeenCalledTimes(1)
     expect(performExpensiveWork).toHaveBeenCalledWith('test', 1)
+  })
+
+  it('should keep separate queues per instance', async () => {
+    // Given two instances
+    const first = jest.fn()
+    const second = jest.fn()
+    const a = new Domain(first)
+    const b = new Domain(second)
+
+    // When only the first one is called and both consume
+    await a.doSomething(1, 'a')
+    await getConsumerFromInstanceMethod(a, 'doSomething').consume()
+    await getConsumerFromInstanceMethod(b, 'doSomething').consume()
+
+    // Then only the first instance ran its method
+    expect(first).toHaveBeenCalledWith('a', 1)
+    expect(second).not.toHaveBeenCalled()
   })
 
   it('should find 2 subscribers on the class with 2 decorated methods', () => {

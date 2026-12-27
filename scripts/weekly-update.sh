@@ -16,7 +16,7 @@ fi
 
 # Gate: same checks as CI. Any failure stops the release.
 npx prettier --check .
-npx tsc --noEmit
+npm run typecheck
 npm run lint
 npm run test:unit
 
