@@ -2,13 +2,55 @@ on:
   push:
     branches:
       - main
+  # Weekly dependency update (Mondays 09:00 UTC). Commits to main, then publishes.
+  schedule:
+    - cron: '0 9 * * 1'
+  workflow_dispatch:
 
 jobs:
+  update:
+    if: github.event_name != 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      HUSKY: 0
+    outputs:
+      sha: ${{ steps.push.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.x'
+
+      - run: npm ci
+
+      - run: ./scripts/weekly-update.sh
+        id: update
+        name: Update dependencies
+
+      - if: steps.update.outputs.changed == 'true'
+        id: push
+        name: Commit to main
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -am "chore(deps): weekly minor bumps and audit fixes ($(jq -r .version package.json))"
+          git push --no-verify origin HEAD:main
+          echo "sha=$(git rev-parse HEAD)" >> $GITHUB_OUTPUT
+
   checks:
+    needs: update
+    if: always() && (github.event_name == 'push' || needs.update.outputs.sha != '')
     runs-on: ubuntu-latest
 
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.update.outputs.sha || github.sha }}
 
       - uses: actions/setup-node@v4
         with:
@@ -47,9 +89,9 @@ jobs:
         volumes:
           - /var/run/docker.sock:/var/run/docker.sock
 
-    needs: checks
+    needs: [update, checks]
 
-    if: needs.checks.outputs.VERSION_EXISTS == 'false'
+    if: always() && needs.checks.result == 'success' && needs.checks.outputs.VERSION_EXISTS == 'false'
 
     runs-on: ubuntu-latest
 
@@ -60,6 +102,8 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.update.outputs.sha || github.sha }}
 
       - uses: actions/setup-node@v4
         with:

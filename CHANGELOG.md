@@ -1,5 +1,9 @@
 # Changelog
 
+## Automation
+
+Every Monday the publish workflow bumps minor/patch dependencies, applies `npm audit fix`, runs the checks and, if anything changed, commits a patch version to main and publishes it. Major bumps are left for a human. It can also be started by hand from the Actions tab (`workflow_dispatch`).
+
 ## 0.6.0
 
 TypeScript 6 and a modern build. Your code does not need changes unless you import internal files.
