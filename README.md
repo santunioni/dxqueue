@@ -20,6 +20,8 @@ This is really useful for implementing the Remote Command pattern.
 
 ### Installation
 
+Requires Node 20 or newer.
+
 Install the framework
 
 ```bash

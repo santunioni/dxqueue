@@ -1,9 +1,20 @@
 {
   "name": "dxqueue",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Improve developer experience using the remote command pattern",
+  "type": "commonjs",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "engines": {
+    "node": ">=20"
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/santunioni/dxqueue.git"
@@ -30,6 +41,14 @@
   },
   "author": "Vinícius Vargas <santunionivinicius@gmail.com>",
   "license": "ISC",
+  "peerDependencies": {
+    "@aws-sdk/client-sqs": "^3.0.0"
+  },
+  "peerDependenciesMeta": {
+    "@aws-sdk/client-sqs": {
+      "optional": true
+    }
+  },
   "devDependencies": {
     "@aws-sdk/client-sqs": "^3.1197.0",
     "@eslint/js": "^10.0.1",
@@ -43,7 +62,7 @@
     "prettier": "^3.10.3",
     "ts-jest": "^29.4.16",
     "ts-node": "^10.9.2",
-    "typescript": "^5.9.3",
+    "typescript": "^6.0.3",
     "typescript-eslint": "^8.77.0"
   },
   "jest": {
@@ -71,6 +90,8 @@
   "files": [
     "dist",
     "!dist/tsconfig.tsbuildinfo",
-    "!dist/**/*.unit.*"
+    "!dist/**/*.unit.*",
+    "src",
+    "!src/**/*.unit.ts"
   ]
 }

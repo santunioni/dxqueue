@@ -19,7 +19,7 @@ import { Fn, MessageConfig } from '../initialization/config'
 import { ConfigurationError } from '../initialization/exception'
 
 export class SqsConsumer<P extends unknown[]> implements Consumer {
-  private readonly sqs = this.backendConfig.sqsClient ?? new SQSClient({})
+  private readonly sqs: SQSClient
 
   private readonly isFifo: boolean
   private readonly batchProcessor: BatchProcessor
@@ -29,6 +29,7 @@ export class SqsConsumer<P extends unknown[]> implements Consumer {
     private readonly messageConfig: MessageConfig<P>,
     private readonly backendConfig: SQSBackendConfig<P>,
   ) {
+    this.sqs = backendConfig.sqsClient ?? new SQSClient({})
     this.isFifo = backendConfig.queueUrl.endsWith('.fifo')
     this.batchProcessor = this.isFifo
       ? new FifoBatchProcessor()
@@ -78,7 +79,7 @@ export class SqsConsumer<P extends unknown[]> implements Consumer {
 }
 
 class DXQueueMessageSQSWrapper<P extends unknown[]> implements DXQueueMessage {
-  readonly groupId = this.message.Attributes?.MessageGroupId
+  readonly groupId: string | undefined
 
   constructor(
     private readonly processPayload: Fn<P>,
@@ -86,7 +87,9 @@ class DXQueueMessageSQSWrapper<P extends unknown[]> implements DXQueueMessage {
     private readonly backendConfig: SQSBackendConfig<P>,
     private readonly sqs: SQSClient,
     private readonly message: Message,
-  ) {}
+  ) {
+    this.groupId = message.Attributes?.MessageGroupId
+  }
 
   async process(): Promise<void> {
     if (this.backendConfig.consumerWrapper) {
@@ -128,7 +131,7 @@ class DXQueueMessageSQSWrapper<P extends unknown[]> implements DXQueueMessage {
 }
 
 export class SqsProducer<P extends unknown[]> implements Publisher<P> {
-  private readonly sqs = this.backendConfig.sqsClient ?? new SQSClient({})
+  private readonly sqs: SQSClient
 
   private readonly createSendMessageCommandInput: (
     params: P,
@@ -138,6 +141,7 @@ export class SqsProducer<P extends unknown[]> implements Publisher<P> {
     private readonly messageConfig: MessageConfig<P>,
     private readonly backendConfig: SQSBackendConfig<P>,
   ) {
+    this.sqs = backendConfig.sqsClient ?? new SQSClient({})
     const isFifo = backendConfig.queueUrl.endsWith('.fifo')
 
     if (isFifo) {

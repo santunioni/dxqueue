@@ -11,7 +11,7 @@ class DefaultWeakMap<K extends object, V> extends WeakMap<K, V> {
     super()
   }
 
-  get(key: K): V {
+  override get(key: K): V {
     if (!this.has(key)) {
       this.set(key, this.defaultFactory())
     }

@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.6.0
+
+TypeScript 6 and a modern build. Your code does not need changes unless you import internal files.
+
+- TypeScript 5.9 → 6.0, with a tsconfig that is ready for TypeScript 7 (no deprecated options).
+- Compiles to ES2023 with `module: nodenext`. Requires Node 20 or newer (`engines` field), the same as the current AWS SDK.
+- Fixes class fields that read constructor parameters before they were set, which breaks under modern class field semantics.
+- `package.json` now has an `exports` map. Import from `dxqueue` only; deep imports like `dxqueue/dist/...` are blocked.
+- `@aws-sdk/client-sqs` is declared as an optional peer dependency.
+- Ships declaration maps and the sources they point to.
+
 ## 0.5.0
 
 Development tooling moved to current major versions. The published JavaScript is the same as 0.4.0.
