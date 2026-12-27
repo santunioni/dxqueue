@@ -24,7 +24,7 @@ export function createConsumer<P extends unknown[]>(
   }
 
   if (config.backend.type === 'sqs') {
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
     const { SqsConsumer } = require('../backends/sqs')
     return new SqsConsumer(func, messageConfig, config.backend)
   }
@@ -47,7 +47,7 @@ export function createProducer<P extends unknown[]>(
   }
 
   if (config.backend.type === 'sqs') {
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
     const { SqsProducer } = require('../backends/sqs')
     return new SqsProducer(messageConfig, config.backend)
   }

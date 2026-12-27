@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.0
+
+Development tooling moved to current major versions. The published JavaScript is the same as 0.4.0.
+
+- Jest 29 → 30, ESLint 8 → 10 (flat config with `typescript-eslint` 8), Husky 8 → 9, dd-trace 4 → 6, npm-check-updates 16 → 23, @types/node 20 → 24, TypeScript 5.1 → 5.9.
+- The npm package now ships only `dist` (it used to ship sources, tests and CI files too), so it is about 4x smaller.
+- CI runs on Node 24 and lints the code.
+- Remaining audit warnings (18 moderate) are inside Jest's own dependencies and have no fix yet.
+
 ## 0.4.0
 
 - Fix dependency vulnerabilities with `npm audit fix` (51 down to 22; the rest need major bumps, done in the next versions).

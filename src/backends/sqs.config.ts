@@ -1,3 +1,5 @@
+// Types stay loose on purpose: @aws-sdk/client-sqs is optional for users.
+// eslint-disable-next-line @typescript-eslint/no-unused-vars, @typescript-eslint/no-require-imports
 const SQSModuleFactory = () => require('@aws-sdk/client-sqs')
 type LazySQSModule = ReturnType<typeof SQSModuleFactory>
 

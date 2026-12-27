@@ -41,10 +41,8 @@ type ConfigFactory<T extends object, P extends unknown[]> = (
   instance: T,
 ) => Config<P>
 
-type DecoratedClassMethod<
-  T extends object,
-  K extends keyof T & string,
-> = T[K] extends Fn<any[]> ? T[K] : never
+type DecoratedClassMethod<T extends object, K extends keyof T & string> =
+  T[K] extends Fn<any[]> ? T[K] : never
 
 type QueueDecoratorParams<
   T extends object,

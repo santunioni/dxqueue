@@ -1,7 +1,7 @@
 pipeline:
-	docker-compose up --wait -d
-	prettier --check .
+	docker compose up --wait -d
+	npx prettier --check .
 	npx tsc --noEmit
-	eslint .
+	npx eslint .
 	npm run test:unit
 	npm run test:acceptance
