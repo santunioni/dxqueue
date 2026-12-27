@@ -40,7 +40,7 @@ jobs:
         env:
           DEBUG: 1
           DOCKER_HOST: unix:///var/run/docker.sock
-        image: localstack/localstack:1.4
+        image: localstack/localstack:4.9
         ports:
           - '4566:4566'
         volumes:

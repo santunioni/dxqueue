@@ -37,7 +37,7 @@ npm install @aws-sdk/client-sqs
 ```typescript
 // file: domain.ts
 
-import { Queue } from '@santunioni/dxqueue'
+import { Queue } from 'dxqueue'
 
 export class Domain {
   constructor(private readonly queueUrl: string) {}
@@ -77,7 +77,7 @@ The worker will consume the queue to call the original method implementation.
 ```typescript
 // file: worker.ts
 
-import { getConsumersFromInstance, Looper } from '@santunioni/dxqueue'
+import { getConsumersFromInstance, Looper } from 'dxqueue'
 import { Domain } from './domain'
 
 const domain = new Domain('http://localhost:4566/000000000000/my-queue')
@@ -87,5 +87,5 @@ const looper = consumers.map((consumer) => new Looper(consumer)) // <-- Create a
 looper.forEach((looper) => looper.start()) // <-- Start the loopers. Each looper will call the consumer in a while(true) loop
 ```
 
-Check the [acceptance test](./tests/pubsub.sqs.acceptance.ts) for a practical example. The test you teach you a lot about
+Check the [acceptance test](./acceptance/pubsub.sqs.acceptance.ts) for a practical example. The test will teach you a lot about
 how to use the framework.
